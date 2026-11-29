@@ -9,6 +9,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.gptscreenshotpack.core.OutputContainer
 import com.gptscreenshotpack.core.OutputFormat
 import com.gptscreenshotpack.core.PackSettings
+import com.gptscreenshotpack.core.PdfCompressionMethod
 import com.gptscreenshotpack.core.ResolutionMode
 import com.gptscreenshotpack.core.OutputNaming
 import kotlinx.coroutines.flow.catch
@@ -31,6 +32,8 @@ class SettingsStore(context: Context) {
     private val heic = intPreferencesKey("heic_quality")
     private val jpeg = intPreferencesKey("jpeg_quality")
     private val pdf = intPreferencesKey("pdf_quality")
+    private val pdfMethod = stringPreferencesKey("pdf_compression_method")
+    private val pdfCompare = booleanPreferencesKey("pdf_compare_flate")
     private val container = stringPreferencesKey("output_container")
     private val zipBase = stringPreferencesKey("zip_name_base")
     private val zipDateTime = booleanPreferencesKey("zip_append_datetime")
@@ -56,7 +59,9 @@ class SettingsStore(context: Context) {
             (it[scaleB] ?: defaults.scalePercentB).coerceIn(25, 100),
             (it[width] ?: defaults.targetWidth).takeIf { value -> value > 0 } ?: defaults.targetWidth,
             OutputContainer.entries.firstOrNull { option -> option.name == it[container] } ?: defaults.container,
-            (it[pdf] ?: defaults.pdfQuality).coerceIn(1, 100))
+            (it[pdf] ?: defaults.pdfQuality).coerceIn(1, 100),
+            PdfCompressionMethod.entries.firstOrNull { method -> method.name == it[pdfMethod] } ?: defaults.pdfCompressionMethod,
+            it[pdfCompare] ?: defaults.pdfCompareFlate)
     }
     val taskOptions = settings.map {
         ShareTaskOptions(it.resolutionMode, it.format, it.targetWidth, it.container)
@@ -65,6 +70,7 @@ class SettingsStore(context: Context) {
         store.edit { it[scale] = value.scalePercent
             it[scaleB] = value.scalePercentB; it[width] = value.targetWidth
             it[heic] = value.heicQuality; it[jpeg] = value.jpegQuality; it[pdf] = value.pdfQuality
+            it[pdfMethod] = value.pdfCompressionMethod.name; it[pdfCompare] = value.pdfCompareFlate
             it[mode] = value.resolutionMode.name }
     }
 }

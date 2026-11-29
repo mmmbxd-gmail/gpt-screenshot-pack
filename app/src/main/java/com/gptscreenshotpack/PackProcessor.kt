@@ -2,11 +2,8 @@ package com.gptscreenshotpack
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
-import android.graphics.PorterDuff
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Handler
@@ -20,10 +17,15 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.time.TimeSource
 
+data class PdfCompressionCounts(val lossy: Int, val flate: Int) {
+    val summary: String get() = "有损 $lossy 张 · Flate $flate 张"
+}
+
 data class PackResult(
     val output: PackOutput?, val inputCount: Int, val successCount: Int, val outputCount: Int,
     val inputBytes: Long, val unknownInputSizes: Int, val outputBytes: Long,
     val elapsedMs: Long, val settings: PackSettings, val errors: List<String>, val notes: List<String>,
+    val pdfCompressionCounts: PdfCompressionCounts? = null,
 )
 
 class PackProcessor(private val context: Context) {
@@ -69,10 +71,7 @@ class PackProcessor(private val context: Context) {
     }
 
     private fun encode(bitmap: Bitmap, output: StoredDocument, format: OutputFormat, quality: Int) {
-        if (format != OutputFormat.PNG && bitmap.hasAlpha()) {
-            Canvas(bitmap).drawColor(Color.WHITE, PorterDuff.Mode.DST_OVER)
-            bitmap.setHasAlpha(false)
-        }
+        if (format != OutputFormat.PNG) bitmap.flattenOnWhite()
         if (format == OutputFormat.HEIC) {
             // Own the callback thread: 1.1.0 does not quit its internally created HandlerThread.
             storage.descriptor(output).use { descriptor ->
@@ -124,6 +123,10 @@ class PackProcessor(private val context: Context) {
         val coroutine = currentCoroutineContext()
         val budget = minOf(192L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 3)
         val run = storage.newRun()
+        val pdfEncoder = if (pdf) PdfPageEncoder(storage, run, settings) { coroutine.ensureActive() } else null
+        // OpenJPEG holds extra per-pixel buffers during encoding.
+        val encoderTilePixels = if (pdf && settings.pdfCompressionMethod == PdfCompressionMethod.JPEG2000)
+            minOf(3_000_000L, budget / 56).coerceAtLeast(1) else Long.MAX_VALUE
         val names = OutputNames()
         val images = mutableListOf<StoredDocument>()
         val pages = mutableListOf<PdfPage>()
@@ -147,18 +150,22 @@ class PackProcessor(private val context: Context) {
                     val size = settings.targetDimensions(source)
                     val region = if (format == OutputFormat.JPEG && (needsRegion(source, budget) || needsRegion(size, budget)))
                         RegionImage.open(resolver, uri, source, size) else null
-                    val (tiles, processed) = region.use {
+                    region.use {
                         // ImageDecoder's crop bounds the returned bitmap, not internal decoder allocations.
                         if (region == null) require(size.width.toLong() * size.height <= budget / 4) {
                             "目标图片超出本机安全内存预算，请调低缩放比例或指定宽度"
                         }
-                        val tiles = Slicing.plan(size, region?.maxTilePixels(budget) ?: Long.MAX_VALUE)
-                        val primaryNames = if (pdf) tiles.indices.map { "page_${index + 1}_${it + 1}.jpg" }
-                            else names.allocate(display, format, tiles.size)
+                        val tiles = Slicing.plan(size, minOf(encoderTilePixels, region?.maxTilePixels(budget) ?: Long.MAX_VALUE))
+                        val decodeTile: (Tile) -> Bitmap = { tile -> region?.decode(tile) ?: decode(uri, size, tile) }
+                        if (pdfEncoder != null) {
+                            pages.add(pdfEncoder.encode(index + 1, size, tiles, created, decodeTile))
+                            return@use
+                        }
+                        val primaryNames = names.allocate(display, format, tiles.size)
                         var fallbackNames: List<String>? = null
                         val files = tiles.mapIndexed { tileIndex, tile ->
                             coroutine.ensureActive()
-                            val bitmap = region?.decode(tile) ?: decode(uri, size, tile)
+                            val bitmap = decodeTile(tile)
                             try {
                                 var file = storage.createTemp(run, primaryNames[tileIndex], mime)
                                 created.add(file)
@@ -176,14 +183,8 @@ class PackProcessor(private val context: Context) {
                                 file
                             } finally { bitmap.recycle() }
                         }
-                        tiles to files
+                        images.addAll(files)
                     }
-                    if (pdf) {
-                        val pageImages = tiles.zip(processed) { tile, jpeg ->
-                            PdfImage(tile, storage.size(jpeg)) { storage.read(jpeg) }
-                        }
-                        pages.add(PdfPage(size, pageImages))
-                    } else images.addAll(processed)
                     successes++
                 } catch (e: Exception) {
                     coroutine.ensureActive()
@@ -214,8 +215,12 @@ class PackProcessor(private val context: Context) {
             coroutine.ensureActive()
             val output = storage.publish(staged, container)
             runCatching { storage.cleanRun(run) }.onFailure { notes.add("$container 已保存，临时文件清理未完成：${it.message}") }
+            val compressionCounts = if (pdf && settings.pdfCompareFlate) {
+                val flate = pages.count { it.encoding == PdfEncoding.FLATE }
+                PdfCompressionCounts(pages.size - flate, flate)
+            } else null
             PackResult(output, uris.size, successes, if (pdf) pages.size else images.size, totalInput, unknownSizes, imageBytes,
-                clock.elapsedNow().inWholeMilliseconds, settings, errors, notes)
+                clock.elapsedNow().inWholeMilliseconds, settings, errors, notes, compressionCounts)
         } catch (e: Throwable) {
             runCatching { storage.cleanRun(run) }.onFailure { e.addSuppressed(it) }
             throw e

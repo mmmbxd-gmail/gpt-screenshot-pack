@@ -12,6 +12,7 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 enum class OutputFormat(val extension: String) { HEIC("heic"), PNG("png"), JPEG("jpg") }
+enum class PdfCompressionMethod(val label: String) { JPEG("JPEG"), JPEG2000("JPEG 2000") }
 enum class OutputContainer(val extension: String, val mimeType: String) {
     ZIP("zip", "application/zip"),
     PDF("pdf", "application/pdf"),
@@ -29,6 +30,8 @@ data class PackSettings(
     val targetWidth: Int = 1080,
     val container: OutputContainer = OutputContainer.ZIP,
     val pdfQuality: Int = 85,
+    val pdfCompressionMethod: PdfCompressionMethod = PdfCompressionMethod.JPEG2000,
+    val pdfCompareFlate: Boolean = false,
 ) {
     init {
         require(scalePercent in 25..100)

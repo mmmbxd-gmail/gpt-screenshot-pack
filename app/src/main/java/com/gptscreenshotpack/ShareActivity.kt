@@ -64,7 +64,10 @@ class ShareActivity : ComponentActivity() {
                             val details = if (result.errors.isNotEmpty() || result.notes.isNotEmpty())
                                 "\n成功 ${result.successCount}，失败 ${result.errors.size}" +
                                     if (result.notes.any { "回退 PNG" in it }) "；部分 HEIC 已回退 PNG" else "" else ""
-                            Toast.makeText(this@ShareActivity, "已保存：${output.directory}${output.name}$details", Toast.LENGTH_LONG).show()
+                            val saved = result.pdfCompressionCounts?.let {
+                                "已保存 PDF · ${it.summary}\n${output.name}$details"
+                            } ?: "已保存：${output.directory}${output.name}$details"
+                            Toast.makeText(this@ShareActivity, saved, Toast.LENGTH_LONG).show()
                             finish() // Do not open a chooser or remove the source application's task.
                         } else if (state.phase == SharePhase.CLOSED) finish()
                     }
@@ -124,7 +127,9 @@ private fun ShareDialog(state: ShareUiState, model: ShareViewModel) {
                             }
                         }
                     } else {
-                        Text("每张图片一页 · JPEG 质量 ${state.pdfQuality}", style = MaterialTheme.typography.bodySmall,
+                        val comparison = if (state.pdfCompareFlate) " · 比较 Flate" else ""
+                        Text("每张图片一页 · ${state.pdfCompressionMethod.label} 质量 ${state.pdfQuality}$comparison",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     ResolutionOptions(state.resolutionMode, state.reducedScalePercent, state.scalePercentB, model::editResolutionMode)

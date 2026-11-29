@@ -24,6 +24,8 @@ class PackRulesTest {
         assertEquals(85, settings.quality)
         assertEquals(75, settings.copy(format = OutputFormat.JPEG).quality)
         assertEquals(85, settings.copy(container = OutputContainer.PDF).quality)
+        assertEquals(PdfCompressionMethod.JPEG2000, settings.pdfCompressionMethod)
+        assertFalse(settings.pdfCompareFlate)
         assertEquals(100, settings.scalePercent)
         assertEquals(Dimensions(1440, 3200), Dimensions(1440, 3200).scaled(settings.scalePercent))
         assertEquals(2, Slicing.plan(Dimensions(1440, 19399).scaled(settings.scalePercent)).size)

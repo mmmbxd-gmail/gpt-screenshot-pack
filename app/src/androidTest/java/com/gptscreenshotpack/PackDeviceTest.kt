@@ -19,6 +19,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.gptscreenshotpack.core.OutputContainer
 import com.gptscreenshotpack.core.OutputFormat
 import com.gptscreenshotpack.core.PackSettings
+import com.gptscreenshotpack.core.PdfCompressionMethod
 import com.gptscreenshotpack.core.ResolutionMode
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -30,6 +31,7 @@ import java.io.File
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import kotlin.random.Random
 
 @RunWith(AndroidJUnit4::class)
 class PackDeviceTest {
@@ -183,7 +185,7 @@ class PackDeviceTest {
         context.contentResolver.openInputStream(output.uri)!!.use { assertTrue(it.read() >= 0) }
     }
 
-    @Test fun pdfUsesScaledJpegPagesInInputOrder() = runBlocking<Unit> {
+    @Test fun pdfUsesScaledJpeg2000PagesInInputOrder() = runBlocking<Unit> {
         val first = colorBands("first.png", 480, 320, listOf(Color.RED, Color.TRANSPARENT))
         val long = colorBands("long.png", 96, 28_000, listOf(Color.RED, Color.GREEN, Color.BLUE))
         val last = colorBands("last.png", 320, 480, listOf(Color.BLUE))
@@ -198,6 +200,10 @@ class PackDeviceTest {
         assertEquals("application/pdf", context.contentResolver.getType(output.uri))
         assertEquals(PackStorage.OUTPUT_PATH, output.directory)
         assertTrue(output.name.endsWith(".pdf"))
+        assertNull(result.pdfCompressionCounts)
+        val pdfData = pdfData(output)
+        assertTrue(pdfData.startsWith("%PDF-1.5"))
+        assertTrue("/Filter /JPXDecode" in pdfData)
         assertTrue("PDF should be much smaller than raw RGB", output.size < 250_000)
         PdfRenderer(checkNotNull(context.contentResolver.openFileDescriptor(output.uri, "r"))).use { pdf ->
             assertEquals(3, pdf.pageCount)
@@ -225,10 +231,14 @@ class PackDeviceTest {
 
     @Test fun pdfUsesItsOwnQualityAndKeepsOnePageAfterSplitting() = runBlocking {
         val source = colorBands("very-long.png", 96, 28_000, listOf(Color.RED, Color.GREEN, Color.BLUE), textured = true)
-        val settings = PackSettings(container = OutputContainer.PDF, jpegQuality = 100)
+        val settings = PackSettings(container = OutputContainer.PDF, jpegQuality = 100,
+            pdfCompressionMethod = PdfCompressionMethod.JPEG)
         val high = checkNotNull(process(listOf(source), settings.copy(pdfQuality = 100)).output)
         val low = checkNotNull(process(listOf(source), settings.copy(pdfQuality = 1)).output)
         assertTrue(low.size < high.size)
+        val pdfData = pdfData(high)
+        assertTrue(pdfData.startsWith("%PDF-1.4"))
+        assertTrue("/Filter /DCTDecode" in pdfData)
         PdfRenderer(checkNotNull(context.contentResolver.openFileDescriptor(high.uri, "r"))).use { pdf ->
             assertEquals(1, pdf.pageCount)
             pdf.openPage(0).use { page ->
@@ -239,6 +249,39 @@ class PackDeviceTest {
         }
         assertNull(process(listOf(File(fixtures, "missing.png")), settings).output)
     }
+
+    @Test fun pdfComparisonCountsImagesAndUsesSmallerStreams() = runBlocking {
+        val long = colorBands("repeated.png", 96, 28_000, listOf(Color.RED, Color.GREEN, Color.BLUE))
+        val tiny = fixture("tiny.png", 1, 1)
+        val noisy = File(fixtures, "noisy.png")
+        val random = Random(7)
+        val pixels = IntArray(256 * 192) { Color.rgb(random.nextInt(256), random.nextInt(256), random.nextInt(256)) }
+        val bitmap = Bitmap.createBitmap(pixels, 256, 192, Bitmap.Config.ARGB_8888)
+        try { noisy.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
+        finally { bitmap.recycle() }
+        for (method in PdfCompressionMethod.entries) {
+            val input = if (method == PdfCompressionMethod.JPEG) listOf(long, noisy) else listOf(tiny, noisy)
+            val settings = PackSettings(container = OutputContainer.PDF, pdfCompressionMethod = method, pdfCompareFlate = true)
+            val result = process(input, settings)
+            val output = checkNotNull(result.output) { result.errors.toString() }
+            val lossy = process(input, settings.copy(pdfCompareFlate = false))
+            assertEquals(result.errors.toString(), PdfCompressionCounts(1, 1), result.pdfCompressionCounts)
+            assertTrue(output.size < checkNotNull(lossy.output).size)
+            val data = pdfData(output)
+            assertTrue("/Filter /FlateDecode" in data)
+            assertTrue(if (method == PdfCompressionMethod.JPEG) "/Filter /DCTDecode" in data else "/Filter /JPXDecode" in data)
+            PdfRenderer(checkNotNull(context.contentResolver.openFileDescriptor(output.uri, "r"))).use { pdf ->
+                assertEquals(2, pdf.pageCount)
+                pdf.openPage(0).use { page ->
+                    assertPageColors(page, if (method == PdfCompressionMethod.JPEG)
+                        listOf(Color.RED, Color.GREEN, Color.BLUE) else listOf(Color.WHITE))
+                }
+            }
+        }
+    }
+
+    private fun pdfData(output: PackOutput): String =
+        checkNotNull(context.contentResolver.openInputStream(output.uri)).bufferedReader(Charsets.ISO_8859_1).use { it.readText() }
 
     @Test fun jpegRegionsHandleLargeTargetsAndExifOrientation() = runBlocking {
         val source = colorBands("screenshot.jpg", 320, 19_400, listOf(Color.RED, Color.BLUE), jpeg = true)

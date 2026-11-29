@@ -10,6 +10,7 @@ import com.gptscreenshotpack.core.OutputContainer
 import com.gptscreenshotpack.core.OutputFormat
 import com.gptscreenshotpack.core.ResolutionMode
 import com.gptscreenshotpack.core.OutputNaming
+import com.gptscreenshotpack.core.PdfCompressionMethod
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,6 +32,7 @@ data class ShareUiState(
     val resolutionMode: ResolutionMode = ResolutionMode.ORIGINAL, val reducedScalePercent: Int = 100,
     val format: OutputFormat = OutputFormat.HEIC,
     val container: OutputContainer = OutputContainer.ZIP, val pdfQuality: Int = 85,
+    val pdfCompressionMethod: PdfCompressionMethod = PdfCompressionMethod.JPEG2000, val pdfCompareFlate: Boolean = false,
     val scalePercentB: Int = 75, val targetWidth: String = "1080", val widthError: String? = null,
 )
 
@@ -76,6 +78,7 @@ class ShareViewModel(application: Application, private val savedState: SavedStat
                 mutable.update { it.copy(phase = SharePhase.NAMING, naming = naming,
                     resolutionMode = mode, reducedScalePercent = settings.scalePercent, format = format,
                     container = container, pdfQuality = settings.pdfQuality,
+                    pdfCompressionMethod = settings.pdfCompressionMethod, pdfCompareFlate = settings.pdfCompareFlate,
                     scalePercentB = settings.scalePercentB,
                     targetWidth = savedState.get<String>("targetWidth") ?: settings.targetWidth.toString()) }
             } catch (e: CancellationException) { throw e }

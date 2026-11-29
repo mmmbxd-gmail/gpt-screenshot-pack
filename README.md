@@ -4,15 +4,16 @@ Android 本地截图预处理工具，Kotlin + Compose，Android 9（API 28）�
 
 ## 下载 APK
 
-[下载 v0.7.1 APK](https://github.com/mmmbxd-gmail/gpt-screenshot-pack/releases/download/v0.7.1/GPT-Screenshot-Pack-0.7.1.apk) · [Release 页面](https://github.com/mmmbxd-gmail/gpt-screenshot-pack/releases/tag/v0.7.1)
+[下载 v0.8.0 APK](https://github.com/mmmbxd-gmail/gpt-screenshot-pack/releases/download/v0.8.0/GPT-Screenshot-Pack-0.8.0.apk) · [Release 页面](https://github.com/mmmbxd-gmail/gpt-screenshot-pack/releases/tag/v0.8.0)
 
-0.7.1 提供非 debuggable 的 Release APK，继续使用 0.1.0～0.7.0 的同一开发签名证书，支持覆盖安装。签名备份由 Google Drive 恢复并核对证书；密钥不进入源码、GitHub 或发行附件。通过本机环境变量可选配置签名，未配置时 release 为 unsigned。发行附件同时提供干净源码 ZIP 和 SHA-256 校验文件。验证详情见 [VALIDATION.md](VALIDATION.md)。
+0.8.0 提供非 debuggable 的 Release APK，继续使用 0.1.0～0.7.1 的同一开发签名证书，支持覆盖安装。签名备份由 Google Drive 恢复并核对证书；密钥不进入源码、GitHub 或发行附件。通过本机环境变量可选配置签名，未配置时 release 为 unsigned。发行附件同时提供干净源码 ZIP 和 SHA-256 校验文件。验证详情见 [VALIDATION.md](VALIDATION.md)。
 
 ## 使用
 
 - 相册按顺序选择图片 → Android 分享菜单 → GPT Screenshot Pack → **设置小窗 → 处理图片 → 生成 ZIP 或 PDF → 保存 → 自动关闭并返回来源 App**。继续使用独立的透明 `ShareActivity`，不进入正常主界面，也不自动打开系统 Sharesheet。
-- 小窗可选择文件名主体、自动附加日期时间、**ZIP / PDF** 和分辨率。ZIP 显示 **HEIC / JPEG / PNG**。PDF 显示当前 JPEG 图片质量。指定宽度输入框按需出现，小屏、大字体或键盘弹出时可以滚动。
-- 每张成功处理的图片按输入顺序占一张 PDF 页面。图片完整铺满页面并保留长宽比，透明区域铺白。图片先按选定分辨率预处理，再以 JPEG 编码嵌入。超长图的各片铺在同一页上。
+- 小窗可选择文件名主体、自动附加日期时间、**ZIP / PDF** 和分辨率。ZIP 显示 **HEIC / JPEG / PNG**。PDF 显示当前压缩方法和图片质量。指定宽度输入框按需出现，小屏、大字体或键盘弹出时可以滚动。
+- 每张成功处理的图片按输入顺序占一张 PDF 页面。图片先按选定分辨率预处理，然后铺满页面，保留长宽比，透明区域铺白。超长图的各片铺在同一页上。
+- 主界面可选择 PDF 压缩方法，默认 **JPEG 2000**，也可选 **JPEG**。开启 **自动比较 Flate** 后，每张图片会保留体积较小的编码，保存提示会报告有损和 Flate 各用了多少张。比较默认关闭。
 - 默认文件名主体为 `GPT_Screenshots`。小窗自动补 `.zip` 或 `.pdf`，按手机本地时间可选附加日期时间，如 `聊天_20261128_042000.pdf`。主体最多 200 个 UTF-8 字节。同名文件追加 `_copy2` 等后缀，旧文件保留。确认处理后记住选项。
 - **原始分辨率**：保留更多图像细节，但 GPT 处理时可能产生更多图像分割。直接使用输入宽高，不应用保存的缩放比例；首次没有模式偏好时使用这一模式。
 - **按缩放比例 A**：沿用旧版“降低分辨率”的 `REDUCED` 模式值和 `scale` 偏好，已有数值不变，未设置时仍为 100%。范围仍为 25%～100%，保留 33 / 50 / 60 / 67 / 75 / 100 快捷值；选择 100% 时明确提示尺寸与原图相同。
@@ -47,7 +48,9 @@ Download/GPT Screenshot Pack/
 
 ## PDF 实现
 
-Android `PdfDocument` 没有接口直接写入已按指定质量编码的 JPEG。因此本项目用轻量的 PDF 写入器，按页从 Temp 流式嵌入 JPEG，在写完页表及索引后发布文件。大图使用 Android `BitmapRegionDecoder` 按区域处理，逐片释放 Bitmap。维持 JPEG 像素尺寸，同时将超长页面按比例限制到 14,400 PDF 点以内。
+PDF 写入器按页从 Temp 流式嵌入已编码的图像。JPEG 由 Android 编码，JPEG 2000 由 JP2ForAndroid / OpenJPEG 编码。只有实际嵌入 JPEG 2000 的文件才使用 PDF 1.5，其余使用 PDF 1.4。Flate 以无损方式压缩预处理后的 RGB 像素。启用比较时，比较整张图各分块的压缩字节总数，相同时采用 Flate。
+
+大图使用 Android `BitmapRegionDecoder` 按区域处理，逐片释放 Bitmap。将超长页面按比例限制到 14,400 PDF 点以内，图像像素尺寸仍取决于预处理设置。
 
 ## 既有编码器与 Android API 核查
 
@@ -103,7 +106,7 @@ Lint 使用 `abortOnError=true` 与 `warningsAsErrors=true`，不使用 baseline
 
 ## 验收状态
 
-0.7.1 的构建、签名、PDF 阅读器和设备测试结果见 [VALIDATION.md](VALIDATION.md)。
+0.8.0 的构建、签名、PDF 阅读器和设备测试结果见 [VALIDATION.md](VALIDATION.md)。
 
 ## 本机签名构建
 

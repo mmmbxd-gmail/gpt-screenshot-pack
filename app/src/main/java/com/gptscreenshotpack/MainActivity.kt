@@ -15,12 +15,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gptscreenshotpack.core.OutputContainer
 import com.gptscreenshotpack.core.OutputFormat
 import com.gptscreenshotpack.core.PackPresets
+import com.gptscreenshotpack.core.PdfCompressionMethod
 import com.gptscreenshotpack.core.ResolutionMode
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -114,6 +116,22 @@ private fun PackScreen(state: PackUiState, model: PackViewModel, share: (PackOut
                 QualityControl("PDF 图片质量", settings.pdfQuality, enabled) {
                     model.setSettings(settings.copy(pdfQuality = it))
                 }
+                Text("PDF 压缩方法")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PdfCompressionMethod.entries.forEach { method ->
+                        FilterChip(selected = settings.pdfCompressionMethod == method, enabled = enabled,
+                            onClick = { model.setSettings(settings.copy(pdfCompressionMethod = method)) },
+                            label = { Text(method.label) })
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("自动比较 Flate")
+                        Text("每张图片保留体积较小的版本", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = settings.pdfCompareFlate, enabled = enabled,
+                        onCheckedChange = { model.setSettings(settings.copy(pdfCompareFlate = it)) })
+                }
                 Text("编码器：自动 · CQ：自动 · Grid：自动")
                 Text("ZIP 图片超过 16384 px 自动均匀切片\n文件名前缀：resized_\nHEIC 编码失败时回退 PNG", style = MaterialTheme.typography.bodySmall)
                 val testOutput = if (settings.container == OutputContainer.PDF) "PDF" else "ZIP · ${settings.format}"
@@ -134,16 +152,18 @@ private fun PackScreen(state: PackUiState, model: PackViewModel, share: (PackOut
                     Text("原始已知大小：${bytes(result.inputBytes)}" + if (result.unknownInputSizes > 0) "（${result.unknownInputSizes} 张大小未知）" else "")
                     val pdf = result.settings.container == OutputContainer.PDF
                     val container = result.settings.container
-                    val format = if (pdf) OutputFormat.JPEG else result.settings.format
+                    val format = result.settings.format
+                    val formatLabel = if (pdf) result.settings.pdfCompressionMethod.label else format.name
                     Text("输出图片：${bytes(result.outputBytes)} · $container：${bytes(result.output?.size ?: 0)}")
-                    Text("耗时：${result.elapsedMs} ms · ${result.settings.resolutionSummary()} · 格式：$format" +
-                        if (format == OutputFormat.PNG) "" else " · 质量：${result.settings.quality}")
-                    if (format == OutputFormat.HEIC)
+                    Text("耗时：${result.elapsedMs} ms · ${result.settings.resolutionSummary()} · 格式：$formatLabel" +
+                        if (pdf || format != OutputFormat.PNG) " · 质量：${result.settings.quality}" else "")
+                    if (!pdf && format == OutputFormat.HEIC)
                         Text("实际 codec / 硬件加速 / bitrate mode：Unknown", style = MaterialTheme.typography.bodySmall)
                     result.notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                     result.errors.forEach { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     result.output?.let { output ->
                         Text("已保存：${output.directory}${output.name}", style = MaterialTheme.typography.bodySmall)
+                        result.pdfCompressionCounts?.let { Text(it.summary, style = MaterialTheme.typography.bodySmall) }
                         Button(onClick = { share(output) }, enabled = !state.busy) { Text("分享 $container") }
                     }
                     if (result.output == null) Text("所有输入均失败，未生成 $container")

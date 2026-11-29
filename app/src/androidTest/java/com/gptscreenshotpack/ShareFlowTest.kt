@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.gptscreenshotpack.core.OutputContainer
 import com.gptscreenshotpack.core.OutputFormat
 import com.gptscreenshotpack.core.PackSettings
+import com.gptscreenshotpack.core.PdfCompressionMethod
 import com.gptscreenshotpack.core.ResolutionMode
 import com.gptscreenshotpack.core.OutputNaming
 import kotlinx.coroutines.delay
@@ -85,12 +86,15 @@ class ShareFlowTest {
     @Test fun pdfShareSavesAndClosesAndRemembersContainer() = runBlocking {
         val input = image("pdf-input.png")
         val base = "聊天_${UUID.randomUUID()}"
-        store.save(store.settings.first().copy(pdfQuality = 73))
+        store.save(store.settings.first().copy(pdfQuality = 73, pdfCompressionMethod = PdfCompressionMethod.JPEG,
+            pdfCompareFlate = true))
         ActivityScenario.launch<ShareActivity>(single(input)).use { scenario ->
             val model = model(scenario)
             val initial = awaitPhase(model, SharePhase.NAMING)
             assertEquals(OutputContainer.ZIP, initial.container)
             assertEquals(73, initial.pdfQuality)
+            assertEquals(PdfCompressionMethod.JPEG, initial.pdfCompressionMethod)
+            assertTrue(initial.pdfCompareFlate)
             scenario.onActivity {
                 model.editContainer(OutputContainer.PDF)
                 model.editName("$base.PDF")
@@ -105,6 +109,7 @@ class ShareFlowTest {
             assertEquals("$base.pdf", output.name)
             assertEquals(OutputContainer.PDF, output.container)
             assertEquals(73, result.settings.pdfQuality)
+            assertEquals("有损 0 张 · Flate 1 张", result.pdfCompressionCounts?.summary)
             awaitClosed(scenario)
         }
         val saved = store.settings.first()

@@ -10,8 +10,8 @@ android {
         applicationId = "com.gptscreenshotpack"
         minSdk = 28
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.7.1"
+        versionCode = 10
+        versionName = "0.8.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Optional local signing; never store the keystore or passwords in the repository.
@@ -49,6 +49,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.exifinterface:exifinterface:1.4.1")
     implementation("androidx.heifwriter:heifwriter:1.1.0")
+    implementation("io.github.michaldvorak-gemalto:jp2-android:1.0.5")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")

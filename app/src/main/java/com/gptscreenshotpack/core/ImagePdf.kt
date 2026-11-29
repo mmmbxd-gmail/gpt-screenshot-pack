@@ -6,17 +6,22 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 internal data class PdfImage(val tile: Tile, val bytes: Long, val open: () -> InputStream)
-internal data class PdfPage(val size: Dimensions, val images: List<PdfImage>)
+internal enum class PdfEncoding(val filter: String, val extension: String, val mimeType: String) {
+    JPEG("DCTDecode", "jpg", "image/jpeg"),
+    JPEG2000("JPXDecode", "jp2", "image/jp2"),
+    FLATE("FlateDecode", "bin", "application/octet-stream"),
+}
+internal data class PdfPage(val size: Dimensions, val encoding: PdfEncoding, val images: List<PdfImage>)
 
 /**
- * Android PdfDocument only accepts drawing commands and does not expose the embedded JPEG
- * encoder or its quality. Write JPEG image XObjects directly so the selected quality is retained.
+ * Write pre-encoded image XObjects directly to preserve the selected PDF image filter.
  */
 internal object ImagePdf {
     fun write(pages: List<PdfPage>, destination: OutputStream, checkpoint: () -> Unit) {
         require(pages.isNotEmpty()) { "不生成空 PDF" }
         val writer = Writer(destination, 2 + pages.sumOf { 2 + it.images.size })
-        writer.text("%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n")
+        val version = if (pages.any { it.encoding == PdfEncoding.JPEG2000 }) "1.5" else "1.4"
+        writer.text("%PDF-$version\n%\u00E2\u00E3\u00CF\u00D3\n")
         writer.obj(1, "<< /Type /Catalog /Pages 2 0 R >>")
         val pageIds = buildList {
             var next = 3
@@ -30,7 +35,7 @@ internal object ImagePdf {
             checkpoint()
             val id = pageIds[index]
             val longest = maxOf(page.size.width, page.size.height)
-            // PDF 1.4 readers support a page dimension up to 14,400 points.
+            // Keep the page within the 14,400-point limit of common readers.
             val scale = if (longest <= 14400) BigDecimal.ONE else
                 BigDecimal.valueOf(14400).divide(BigDecimal.valueOf(longest.toLong()), 12, RoundingMode.DOWN)
             val width = scale.multiply(BigDecimal.valueOf(page.size.width.toLong())).stripTrailingZeros().toPlainString()
@@ -50,9 +55,13 @@ internal object ImagePdf {
             writer.stream(id + 1, "", commands.length.toLong()) { writer.text(commands) }
             page.images.forEachIndexed { imageIndex, image ->
                 val tile = image.tile
+                val imageSamples = if (page.encoding == PdfEncoding.JPEG2000) ""
+                    else "/ColorSpace /DeviceRGB /BitsPerComponent 8 "
+                val decodeParams = if (page.encoding == PdfEncoding.FLATE)
+                    "/DecodeParms << /Predictor 12 /Colors 3 /BitsPerComponent 8 /Columns ${tile.width} >> " else ""
                 writer.stream(id + 2 + imageIndex,
                     "/Type /XObject /Subtype /Image /Width ${tile.width} /Height ${tile.height} " +
-                        "/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode ",
+                        "$imageSamples/Filter /${page.encoding.filter} $decodeParams",
                     image.bytes) {
                     image.open().use { writer.copy(it, checkpoint) }
                 }

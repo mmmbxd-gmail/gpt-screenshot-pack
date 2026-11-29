@@ -64,7 +64,9 @@ class ShareLayoutTest {
                 compose.onNodeWithText("HEIC").assertDoesNotExist()
                 compose.onNodeWithText("JPEG").assertDoesNotExist()
                 compose.onNodeWithText("PNG").assertDoesNotExist()
-                compose.onNodeWithText("每张图片一页 · JPEG 质量 ${settings.pdfQuality}").assertIsDisplayed()
+                val comparison = if (settings.pdfCompareFlate) " · 比较 Flate" else ""
+                compose.onNodeWithText("每张图片一页 · ${settings.pdfCompressionMethod.label} 质量 ${settings.pdfQuality}$comparison")
+                    .assertIsDisplayed()
                 assertFormFits(pdf = true)
                 compose.onNodeWithText("取消").performClick()
             }
