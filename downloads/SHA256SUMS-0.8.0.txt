@@ -1,0 +1,2 @@
+ea9bccad9bac7fa175c7e5b02da367f097029ae8339120f99c7d3f6e9f9b82d7  GPT-Screenshot-Pack-0.8.0.apk
+2a305511e2a8da3dc373aed6c890e13b69744185240c727f6eafcf08a768adac  GPT-Screenshot-Pack-0.8.0-source.zip
