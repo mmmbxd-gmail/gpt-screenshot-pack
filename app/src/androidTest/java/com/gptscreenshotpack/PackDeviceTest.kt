@@ -251,7 +251,7 @@ class PackDeviceTest {
     }
 
     @Test fun pdfComparisonCountsImagesAndUsesSmallerStreams() = runBlocking {
-        val long = colorBands("repeated.png", 96, 28_000, listOf(Color.RED, Color.GREEN, Color.BLUE))
+        val long = colorBands("repeated.png", 96, 28_000, listOf(Color.RED, Color.GREEN, Color.BLUE), textured = true)
         val tiny = fixture("tiny.png", 1, 1)
         val noisy = File(fixtures, "noisy.png")
         val random = Random(7)
@@ -265,7 +265,7 @@ class PackDeviceTest {
             val result = process(input, settings)
             val output = checkNotNull(result.output) { result.errors.toString() }
             val lossy = process(input, settings.copy(pdfCompareFlate = false))
-            assertEquals(result.errors.toString(), PdfCompressionCounts(1, 1), result.pdfCompressionCounts)
+            assertEquals("$method · ${result.errors}", PdfCompressionCounts(1, 1), result.pdfCompressionCounts)
             assertTrue(output.size < checkNotNull(lossy.output).size)
             val data = pdfData(output)
             assertTrue("/Filter /FlateDecode" in data)
