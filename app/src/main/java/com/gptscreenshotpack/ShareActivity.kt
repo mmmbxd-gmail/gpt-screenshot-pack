@@ -85,7 +85,7 @@ private fun ShareDialog(state: ShareUiState, model: ShareViewModel) {
         title = { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(when (state.phase) {
             SharePhase.NAMING -> "本次任务设置"
-            SharePhase.ERROR -> "未生成 ${state.container}"
+            SharePhase.ERROR -> if (state.canRetry) "未生成 ${state.container}" else "处理未完成"
             SharePhase.CANCELLING -> "正在取消"
             else -> "GPT Screenshot Pack"
             }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)

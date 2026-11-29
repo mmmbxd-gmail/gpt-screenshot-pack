@@ -1,12 +1,12 @@
 # GPT Screenshot Pack
 
-Android 本地截图预处理工具，Kotlin + Compose，Android 9（API 28）以上，目标 Android 16（API 36）。默认输出 **ZIP / HEIC**，使用原始分辨率。HEIC、JPEG 和 PDF 图片的默认质量分别为 **85、95、85**。编码器、CQ 和 Grid 自动。无网络权限，不修改原始图片。
+Android 本地截图预处理工具，Kotlin + Compose，Android 9（API 28）以上，目标 Android 16（API 36）。默认输出 **ZIP / HEIC**，使用原始分辨率。HEIC、JPEG 和 PDF 图片的默认质量分别为 **85、75、85**。编码器、CQ 和 Grid 自动。无网络权限，不修改原始图片。
 
 ## 下载 APK
 
-[下载 v0.7.0 APK](https://github.com/mmmbxd-gmail/gpt-screenshot-pack/releases/download/v0.7.0/GPT-Screenshot-Pack-0.7.0.apk) · [Release 页面](https://github.com/mmmbxd-gmail/gpt-screenshot-pack/releases/tag/v0.7.0)
+[下载 v0.7.1 APK](https://github.com/mmmbxd-gmail/gpt-screenshot-pack/releases/download/v0.7.1/GPT-Screenshot-Pack-0.7.1.apk) · [Release 页面](https://github.com/mmmbxd-gmail/gpt-screenshot-pack/releases/tag/v0.7.1)
 
-0.7.0 提供非 debuggable 的 Release APK，继续使用 0.1.0～0.6.1 的同一开发签名证书，支持覆盖安装。签名备份由 Google Drive 恢复并核对证书；密钥不进入源码、GitHub 或发行附件。通过本机环境变量可选配置签名，未配置时 release 为 unsigned。发行附件同时提供干净源码 ZIP 和 SHA-256 校验文件。验证详情见 [VALIDATION.md](VALIDATION.md)。
+0.7.1 提供非 debuggable 的 Release APK，继续使用 0.1.0～0.7.0 的同一开发签名证书，支持覆盖安装。签名备份由 Google Drive 恢复并核对证书；密钥不进入源码、GitHub 或发行附件。通过本机环境变量可选配置签名，未配置时 release 为 unsigned。发行附件同时提供干净源码 ZIP 和 SHA-256 校验文件。验证详情见 [VALIDATION.md](VALIDATION.md)。
 
 ## 使用
 
@@ -103,7 +103,7 @@ Lint 使用 `abortOnError=true` 与 `warningsAsErrors=true`，不使用 baseline
 
 ## 验收状态
 
-0.7.0 的构建、签名、PDF 阅读器和设备测试结果见 [VALIDATION.md](VALIDATION.md)。
+0.7.1 的构建、签名、PDF 阅读器和设备测试结果见 [VALIDATION.md](VALIDATION.md)。
 
 ## 本机签名构建
 

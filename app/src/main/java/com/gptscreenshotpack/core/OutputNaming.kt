@@ -4,10 +4,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+internal fun Char.isUnsafeFileNameCharacter(): Boolean = code < 32 || code == 127 || this in "/\\:*?\"<>|"
+
 data class OutputNaming(val base: String = "GPT_Screenshots", val appendDateTime: Boolean = true) {
     companion object {
         private fun validBase(name: String): Boolean = name.isNotBlank() && name != "." && name != ".." &&
-            name.none { it.code < 32 || it.code == 127 || it in "/\\:*?\"<>|" }
+            name.none(Char::isUnsafeFileNameCharacter)
 
         fun requireFileName(name: String, container: OutputContainer = OutputContainer.ZIP) {
             val suffix = ".${container.extension}"

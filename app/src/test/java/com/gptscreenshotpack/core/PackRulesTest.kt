@@ -22,7 +22,8 @@ class PackRulesTest {
         val settings = PackSettings()
         assertEquals(OutputFormat.HEIC, settings.format)
         assertEquals(85, settings.quality)
-        assertEquals(95, settings.copy(format = OutputFormat.JPEG).quality)
+        assertEquals(75, settings.copy(format = OutputFormat.JPEG).quality)
+        assertEquals(85, settings.copy(container = OutputContainer.PDF).quality)
         assertEquals(100, settings.scalePercent)
         assertEquals(Dimensions(1440, 3200), Dimensions(1440, 3200).scaled(settings.scalePercent))
         assertEquals(2, Slicing.plan(Dimensions(1440, 19399).scaled(settings.scalePercent)).size)
@@ -72,6 +73,13 @@ class PackRulesTest {
         assertEquals(listOf("resized_IMG20261005123801.heic"), OutputNames().allocate("IMG20261005123801.jpg", OutputFormat.HEIC, 1))
         assertEquals(listOf("resized_IMG20261005123801_1.heic", "resized_IMG20261005123801_2.heic", "resized_IMG20261005123801_3.heic"),
             OutputNames().allocate("IMG20261005123801.jpg", OutputFormat.HEIC, 3))
+    }
+    @Test fun zipNamesAvoidWindowsInvalidCharactersAndCaseInsensitiveCollisions() {
+        val names = OutputNames()
+        assertEquals(listOf("resized_Chat_记录.jpg"),
+            names.allocate("Chat:记录.png", OutputFormat.JPEG, 1))
+        assertEquals(listOf("resized_chat_记录_copy2_1.jpg", "resized_chat_记录_copy2_2.jpg"),
+            names.allocate("chat?记录.jpg", OutputFormat.JPEG, 2))
     }
     @Test fun zipContainsOnlyOrderedImagesAndDoesNotModifyInputs() {
         val dir = temporary.newFolder()

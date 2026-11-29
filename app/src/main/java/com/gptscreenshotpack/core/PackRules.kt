@@ -23,7 +23,7 @@ data class PackSettings(
     val scalePercent: Int = 100,
     val format: OutputFormat = OutputFormat.HEIC,
     val heicQuality: Int = 85,
-    val jpegQuality: Int = 95,
+    val jpegQuality: Int = 75,
     val resolutionMode: ResolutionMode = ResolutionMode.ORIGINAL,
     val scalePercentB: Int = 75,
     val targetWidth: Int = 1080,
@@ -111,7 +111,7 @@ class OutputNames {
     private val usedBases = mutableSetOf<String>()
     fun allocate(original: String, format: OutputFormat, count: Int): List<String> {
         require(count > 0)
-        val safe = original.map { if (it == '/' || it == '\\' || it.code < 32 || it.code == 127) '_' else it }.joinToString("")
+        val safe = original.map { if (it.isUnsafeFileNameCharacter()) '_' else it }.joinToString("")
         val dot = safe.lastIndexOf('.')
         val stem = (if (dot > 0) safe.substring(0, dot) else safe).ifBlank { "image" }
         // Leave room for extension and collision/slice suffix on typical filesystems.
@@ -120,9 +120,12 @@ class OutputNames {
         while (true) {
             val base = "resized_$stem" + if (copy == 1) "" else "_copy$copy"
             val names = (1..count).map { base + (if (count == 1) "" else "_$it") + ".${format.extension}" }
-            if ("$base.${format.extension}" !in usedBases && names.none { it in used }) {
-                used.addAll(names)
-                usedBases.add("$base.${format.extension}")
+            // Archives may be extracted on filesystems that ignore case.
+            val baseKey = "$base.${format.extension}".lowercase()
+            val nameKeys = names.map { it.lowercase() }
+            if (baseKey !in usedBases && nameKeys.none { it in used }) {
+                used.addAll(nameKeys)
+                usedBases.add(baseKey)
                 return names
             }
             copy++
